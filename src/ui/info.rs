@@ -554,6 +554,31 @@ fn identity(app: &mut App, ui: &mut egui::Ui, shown: &Shown, overlay: bool) {
                 theme::text(ui, status, theme::regular(12.5), palette.dim);
             }
         }
+        if app.settings.privacy_mode {
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                theme::text(
+                    ui,
+                    crate::i18n::gettext(locale, "Privacy & Security"),
+                    theme::medium(12.5),
+                    palette.text,
+                );
+                ui.add_space(6.0);
+                egui::Frame::new()
+                    .fill(palette.accent.gamma_multiply(0.16))
+                    .stroke(egui::Stroke::new(1.0, palette.accent.gamma_multiply(0.7)))
+                    .corner_radius(egui::CornerRadius::same(6))
+                    .inner_margin(egui::Margin::symmetric(8, 2))
+                    .show(ui, |ui| {
+                        theme::text(
+                            ui,
+                            crate::i18n::gettext(locale, "Focus Mode On"),
+                            theme::semibold(11.0),
+                            palette.accent,
+                        );
+                    });
+            });
+        }
         if let Some(until) = shown.muted_until {
             let muted = if until == 0 {
                 crate::i18n::gettext(locale, "Muted").into_owned()

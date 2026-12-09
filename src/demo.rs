@@ -25630,6 +25630,7 @@ mod tests {
                 Stop::Emoji,
                 Stop::ChatSearch,
                 Stop::Messages,
+                Stop::Privacy,
                 Stop::Chats,
                 Stop::Calls,
                 Stop::Updates,
@@ -25749,6 +25750,7 @@ mod tests {
                         Stop::Emoji,
                         Stop::ChatSearch,
                         Stop::Messages,
+                        Stop::Privacy,
                         Stop::Chats,
                         Stop::Calls,
                         Stop::Updates,
@@ -28654,6 +28656,7 @@ mod rail_tests {
                 header.left() >= rail.right(),
                 "{macos}: the list is beside it"
             );
+            let privacy = stop_rect(&ctx, Stop::Privacy).expect("privacy toggle is drawn");
             let top = [Destination::Chats, Destination::Calls]
                 .map(|destination| destination_rect(&ctx, destination));
             let starred = destination_rect(&ctx, Destination::Starred);
@@ -28661,9 +28664,13 @@ mod rail_tests {
             let settings = destination_rect(&ctx, Destination::Settings);
             let shown_settings = settings;
             let me = stop_rect(&ctx, Stop::Profile).expect("our avatar is drawn");
-            for rect in top.iter().chain([&starred, &settings, &me]) {
+            for rect in std::iter::once(&privacy)
+                .chain(top.iter())
+                .chain([&starred, &settings, &me])
+            {
                 assert!(rail.contains_rect(*rect), "{macos}: {rect:?} in {rail:?}");
             }
+            assert!(privacy.bottom() <= top[0].top());
             assert!(top[0].bottom() <= top[1].top());
             // Starred heads the bottom group, a plate and a gap above
             // Archived, or Settings when nothing is archived or locked.
@@ -28691,21 +28698,19 @@ mod rail_tests {
             // A Mac lays out its own way whichever the preview says.
             if crate::theme::macos_chrome(&ctx) {
                 assert!(
-                    top[0].top() >= 36.0 && top[0].top() < 60.0,
-                    "just below the traffic lights: {:?}",
-                    top[0]
+                    privacy.top() >= 36.0 && privacy.top() < 60.0,
+                    "just below the traffic lights: {privacy:?}"
                 );
                 // The lights reach over the list header, whose title makes
                 // way for them.
                 assert!(header.left() + 14.0 + crate::ui::rail::lights_overhang(&ctx) >= 84.0);
             } else {
-                // Chats sits as far below the window's top as from the
-                // rail's sides.
-                let side = top[0].left() - rail.left();
+                // The top rail button sits as far below the window's top as
+                // from the rail's sides.
+                let side = privacy.left() - rail.left();
                 assert!(
-                    (top[0].top() - rail.top() - side).abs() < 0.5,
-                    "{macos}: Chats as far from the top as from the side: {:?} {rail:?}",
-                    top[0]
+                    (privacy.top() - rail.top() - side).abs() < 0.5,
+                    "{macos}: Privacy as far from the top as from the side: {privacy:?} {rail:?}"
                 );
             }
             assert!(Destination::Chats.lit(&app));
@@ -28814,6 +28819,7 @@ mod rail_tests {
                         frame_at(&mut app, &ctx, size, Vec::new());
                     }
                     let mut expected = vec![
+                        Stop::Privacy,
                         Stop::Chats,
                         Stop::Calls,
                         Stop::Updates,
@@ -28909,7 +28915,7 @@ mod rail_tests {
                         egui::Event::PointerMoved(pointer),
                         egui::Event::MouseWheel {
                             unit: egui::MouseWheelUnit::Point,
-                            delta: egui::vec2(0.0, -600.0),
+                            delta: egui::vec2(0.0, -900.0),
                             modifiers: egui::Modifiers::NONE,
                             phase: egui::TouchPhase::Move,
                             source: egui::MouseWheelSource::Unknown,

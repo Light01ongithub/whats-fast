@@ -464,7 +464,18 @@ fn header(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> Rect {
                 }
                 ui.add_space(room.left);
                 let picture = app.avatar(&chat.id);
-                let (subtitle, color) = subtitle(app, chat);
+                let (mut subtitle, mut color) = subtitle(app, chat);
+                if app.settings.privacy_mode {
+                    if subtitle.is_empty() {
+                        subtitle = crate::i18n::gettext(app.locale, "Privacy Active").into_owned();
+                        color = palette.accent;
+                    } else {
+                        subtitle = format!(
+                            "{subtitle} • {}",
+                            crate::i18n::gettext(app.locale, "Privacy Active")
+                        );
+                    }
+                }
                 let call_here = app.call_live_here(&chat.id);
                 // More and Search, and Back in a narrow window, and the call
                 // buttons in a person's or a group's chat, each on its own
@@ -1918,11 +1929,17 @@ fn composer(app: &mut App, ui: &mut egui::Ui, chat: &Chat, review_send: Option<b
                                     .frame(Frame::NONE)
                                     .margin(Margin::ZERO)
                                     .hint_text(
-                                        egui::RichText::new(if app.pending.is_empty() {
-                                            crate::i18n::gettext(app.locale, "Type a message")
-                                                .into_owned()
-                                        } else {
+                                        egui::RichText::new(if !app.pending.is_empty() {
                                             crate::i18n::gettext(app.locale, "Add a caption")
+                                                .into_owned()
+                                        } else if app.settings.privacy_mode {
+                                            crate::i18n::gettext(
+                                                app.locale,
+                                                "Type a message… (Focus Mode active)",
+                                            )
+                                            .into_owned()
+                                        } else {
+                                            crate::i18n::gettext(app.locale, "Type a message")
                                                 .into_owned()
                                         })
                                         .color(palette.dim)
@@ -2350,6 +2367,8 @@ fn composer_pill(palette: &Palette) -> Frame {
     // Glass over a vibrant conversation, as the header's.
     let (fill, edge) = if palette.vibrant() {
         (palette.glass(), palette.glass_edge())
+    } else if palette.is_focus() {
+        (palette.bubble_in, Stroke::new(1.0, palette.outline))
     } else {
         (palette.bubble_in, Stroke::NONE)
     };
@@ -10590,10 +10609,14 @@ fn preview_card(
         .thumbnail
         .as_deref()
         .map(|bytes| (message.chat.as_str(), message.id.as_str(), bytes));
-    let response = Frame::new()
+    let mut frame = Frame::new()
         .fill(palette.window.gamma_multiply(0.35))
         .corner_radius(CornerRadius::same(6))
-        .inner_margin(Margin::same(8))
+        .inner_margin(Margin::same(8));
+    if palette.is_focus() {
+        frame = frame.stroke(Stroke::new(1.0, palette.accent.gamma_multiply(0.6)));
+    }
+    let response = frame
         .show(ui, |ui| {
             // Include margins in the settled card width.
             let card_width = (width - 16.0).max(0.0);

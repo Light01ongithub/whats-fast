@@ -1140,7 +1140,7 @@ fn theme_picker(ui: &mut egui::Ui, app: &mut App) {
         let response = egui::ComboBox::from_id_salt("appearance_theme")
             .selected_text(" ")
             .width(200.0_f32.min(ui.available_width()))
-            .height(320.0)
+            .height(360.0)
             .show_ui(ui, |ui| {
                 for &choice in ThemeChoice::ALL {
                     if theme_option(

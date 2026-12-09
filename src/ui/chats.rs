@@ -1020,15 +1020,19 @@ fn all_unread_row(app: &App, ui: &mut egui::Ui, row: &crate::app::UnreadRow) -> 
         let dot = widgets::line(ui, " · ", theme::regular(13.0), palette.dim, 40.0, 1);
         dot.paint(ui, pos2(left + account.size().x, line_y), palette.dim);
         let account_width = account.size().x + dot.size().x;
-        let preview = widgets::line(
-            ui,
-            &row.preview,
-            theme::regular(13.0),
-            preview_color,
-            (badge_right - left - account_width).max(0.0),
-            1,
-        );
-        preview.paint(ui, pos2(left + account_width, line_y), preview_color);
+        if app.settings.privacy_mode && !row.open {
+            paint_privacy_mask(ui, &palette, left + account_width, line_y, badge_right);
+        } else {
+            let preview = widgets::line(
+                ui,
+                &row.preview,
+                theme::regular(13.0),
+                preview_color,
+                (badge_right - left - account_width).max(0.0),
+                1,
+            );
+            preview.paint(ui, pos2(left + account_width, line_y), preview_color);
+        }
     }
     response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -1667,41 +1671,47 @@ fn hit_row(app: &mut App, ui: &mut egui::Ui, hit: &Message) {
         name.paint(ui, pos2(left, name_top), palette.text);
         // Show the sender for group messages.
         let line_y = rect.top() + 38.0;
-        let mut x = left;
-        if hit.from_me {
-            let who = widgets::line(
+        let masked =
+            app.settings.privacy_mode && app.open_chat.as_deref() != Some(hit.chat.as_str());
+        if masked {
+            paint_privacy_mask(ui, &palette, left, line_y, right);
+        } else {
+            let mut x = left;
+            if hit.from_me {
+                let who = widgets::line(
+                    ui,
+                    &format!("{}: ", crate::i18n::gettext(app.locale, "You")),
+                    theme::regular(13.0),
+                    palette.dim,
+                    (right - x) * 0.5,
+                    1,
+                );
+                who.paint(ui, pos2(x, line_y), palette.dim);
+                x += who.size().x;
+            } else if crate::model::ChatKind::from_id(&hit.chat) == crate::model::ChatKind::Group {
+                let sender = app.display_name_or(&hit.sender, hit.sender_name.as_deref());
+                let first = app.short_name(&hit.sender, &sender);
+                let who = widgets::line(
+                    ui,
+                    &format!("{first}: "),
+                    theme::regular(13.0),
+                    palette.dim,
+                    (right - x) * 0.5,
+                    1,
+                );
+                who.paint(ui, pos2(x, line_y), palette.dim);
+                x += who.size().x;
+            }
+            let words = widgets::line(
                 ui,
-                &format!("{}: ", crate::i18n::gettext(app.locale, "You")),
+                &app.preview_line(&hit.summary_in(app.locale), hit),
                 theme::regular(13.0),
                 palette.dim,
-                (right - x) * 0.5,
+                (right - x).max(0.0),
                 1,
             );
-            who.paint(ui, pos2(x, line_y), palette.dim);
-            x += who.size().x;
-        } else if crate::model::ChatKind::from_id(&hit.chat) == crate::model::ChatKind::Group {
-            let sender = app.display_name_or(&hit.sender, hit.sender_name.as_deref());
-            let first = app.short_name(&hit.sender, &sender);
-            let who = widgets::line(
-                ui,
-                &format!("{first}: "),
-                theme::regular(13.0),
-                palette.dim,
-                (right - x) * 0.5,
-                1,
-            );
-            who.paint(ui, pos2(x, line_y), palette.dim);
-            x += who.size().x;
+            words.paint(ui, pos2(x, line_y), palette.dim);
         }
-        let words = widgets::line(
-            ui,
-            &app.preview_line(&hit.summary_in(app.locale), hit),
-            theme::regular(13.0),
-            palette.dim,
-            (right - x).max(0.0),
-            1,
-        );
-        words.paint(ui, pos2(x, line_y), palette.dim);
     }
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     if response.clicked() {
@@ -1914,111 +1924,117 @@ fn row(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> egui::Response {
                 pinned: chat.pinned,
             },
         );
-        let mut x = left;
-        let typing = app.typing_in(&chat.id);
-        let preview = if !typing.is_empty() {
-            let recording = typing[0].2 == ChatActivity::RecordingAudio;
-            let who = if chat.is_group() && recording {
-                crate::i18n::gettext(app.locale, "{name} is recording audio…")
-                    .replace("{name}", typing[0].1.trim_start_matches('~'))
-            } else if chat.is_group() {
-                crate::i18n::gettext(app.locale, "{name} is typing…")
-                    .replace("{name}", typing[0].1.trim_start_matches('~'))
-            } else if recording {
-                crate::i18n::gettext(app.locale, "recording audio…").into_owned()
-            } else {
-                crate::i18n::gettext(app.locale, "typing…").into_owned()
-            };
-            widgets::line(
-                ui,
-                &who,
-                theme::medium(13.0),
-                palette.accent,
-                badge_right - x,
-                1,
-            )
-        } else if let Some(draft) = app.draft_preview(&chat.id) {
-            // Unsent text waits here as in WhatsApp, marked in the accent.
-            let label = format!("{} ", crate::i18n::gettext(app.locale, "Draft:"));
-            let label = widgets::line(
-                ui,
-                &label,
-                theme::medium(13.0),
-                palette.accent,
-                (badge_right - x) * 0.5,
-                1,
-            );
-            let width = label.size().x;
-            label.paint(ui, pos2(x, line_y), palette.accent);
-            x += width;
-            widgets::line(
-                ui,
-                &draft,
-                theme::regular(13.0),
-                preview_color,
-                (badge_right - x).max(0.0),
-                1,
-            )
-        } else if let Some(last) = &chat.last {
-            let mut prefix = String::new();
-            if last.from_me {
-                let tick_rect =
-                    Rect::from_center_size(pos2(x + 8.0, line_y + 8.0), Vec2::splat(16.0));
-                widgets::ticks(
+        if app.settings.privacy_mode && !selected {
+            paint_privacy_mask(ui, &palette, left, line_y, badge_right);
+        } else {
+            let mut x = left;
+            let typing = app.typing_in(&chat.id);
+            let preview = if !typing.is_empty() {
+                let recording = typing[0].2 == ChatActivity::RecordingAudio;
+                let who = if chat.is_group() && recording {
+                    crate::i18n::gettext(app.locale, "{name} is recording audio…")
+                        .replace("{name}", typing[0].1.trim_start_matches('~'))
+                } else if chat.is_group() {
+                    crate::i18n::gettext(app.locale, "{name} is typing…")
+                        .replace("{name}", typing[0].1.trim_start_matches('~'))
+                } else if recording {
+                    crate::i18n::gettext(app.locale, "recording audio…").into_owned()
+                } else {
+                    crate::i18n::gettext(app.locale, "typing…").into_owned()
+                };
+                widgets::line(
                     ui,
-                    &palette,
-                    tick_rect,
-                    super::conversation::display_delivery(
-                        last.status,
-                        last.from_me,
-                        chat.kind,
-                        app.account_receipts_off,
-                    ),
-                );
-                x += 20.0;
-            } else if chat.is_group() {
-                let sender = app.display_name_or(&last.sender, last.sender_name.as_deref());
-                let first = app.short_name(&last.sender, &sender);
-                prefix = format!("{first}: ");
-                let sender = widgets::line(
+                    &who,
+                    theme::medium(13.0),
+                    palette.accent,
+                    badge_right - x,
+                    1,
+                )
+            } else if let Some(draft) = app.draft_preview(&chat.id) {
+                // Unsent text waits here as in WhatsApp, marked in the accent.
+                let label = format!("{} ", crate::i18n::gettext(app.locale, "Draft:"));
+                let label = widgets::line(
                     ui,
-                    &prefix,
-                    theme::regular(13.0),
-                    preview_color,
+                    &label,
+                    theme::medium(13.0),
+                    palette.accent,
                     (badge_right - x) * 0.5,
                     1,
                 );
-                let width = sender.size().x;
-                sender.paint(ui, pos2(x, line_y), preview_color);
+                let width = label.size().x;
+                label.paint(ui, pos2(x, line_y), palette.accent);
                 x += width;
-            }
-            // The row runs the message's lines together, as WhatsApp and
-            // Telegram do, so a short first line reads on to an ellipsis
-            // instead of looking like the whole message.
-            let text =
-                crate::markup::plain(&app.resolve_mention_tokens(&last.full_in(app.locale)), &[]);
-            let words = widgets::line(
-                ui,
-                &text.split_whitespace().collect::<Vec<_>>().join(" "),
-                theme::regular(13.0),
-                preview_color,
-                (badge_right - x).max(0.0),
-                1,
-            );
-            // Offer the whole message when the row cut it short or ran its
-            // lines together.
-            if words.galley.elided || last.full.trim_end() != last.summary {
-                let area = Rect::from_min_max(
-                    pos2(left, line_y - 4.0),
-                    pos2(badge_right, line_y + words.size().y.max(16.0) + 4.0),
+                widgets::line(
+                    ui,
+                    &draft,
+                    theme::regular(13.0),
+                    preview_color,
+                    (badge_right - x).max(0.0),
+                    1,
+                )
+            } else if let Some(last) = &chat.last {
+                let mut prefix = String::new();
+                if last.from_me {
+                    let tick_rect =
+                        Rect::from_center_size(pos2(x + 8.0, line_y + 8.0), Vec2::splat(16.0));
+                    widgets::ticks(
+                        ui,
+                        &palette,
+                        tick_rect,
+                        super::conversation::display_delivery(
+                            last.status,
+                            last.from_me,
+                            chat.kind,
+                            app.account_receipts_off,
+                        ),
+                    );
+                    x += 20.0;
+                } else if chat.is_group() {
+                    let sender = app.display_name_or(&last.sender, last.sender_name.as_deref());
+                    let first = app.short_name(&last.sender, &sender);
+                    prefix = format!("{first}: ");
+                    let sender = widgets::line(
+                        ui,
+                        &prefix,
+                        theme::regular(13.0),
+                        preview_color,
+                        (badge_right - x) * 0.5,
+                        1,
+                    );
+                    let width = sender.size().x;
+                    sender.paint(ui, pos2(x, line_y), preview_color);
+                    x += width;
+                }
+                // The row runs the message's lines together, as WhatsApp and
+                // Telegram do, so a short first line reads on to an ellipsis
+                // instead of looking like the whole message.
+                let text = crate::markup::plain(
+                    &app.resolve_mention_tokens(&last.full_in(app.locale)),
+                    &[],
                 );
-                full_preview = Some((area, prefix, last.full_in(app.locale).into_owned()));
-            }
-            words
-        } else {
-            widgets::line(ui, "", theme::regular(13.0), preview_color, 1.0, 1)
-        };
-        preview.paint(ui, pos2(x, line_y), preview_color);
+                let words = widgets::line(
+                    ui,
+                    &text.split_whitespace().collect::<Vec<_>>().join(" "),
+                    theme::regular(13.0),
+                    preview_color,
+                    (badge_right - x).max(0.0),
+                    1,
+                );
+                // Offer the whole message when the row cut it short or ran its
+                // lines together.
+                if words.galley.elided || last.full.trim_end() != last.summary {
+                    let area = Rect::from_min_max(
+                        pos2(left, line_y - 4.0),
+                        pos2(badge_right, line_y + words.size().y.max(16.0) + 4.0),
+                    );
+                    full_preview = Some((area, prefix, last.full_in(app.locale).into_owned()));
+                }
+                words
+            } else {
+                widgets::line(ui, "", theme::regular(13.0), preview_color, 1.0, 1)
+            };
+            preview.paint(ui, pos2(x, line_y), preview_color);
+        }
     }
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     if let Some((area, prefix, full)) = full_preview {
@@ -2086,6 +2102,14 @@ fn paint_row_head(
 ) -> RowLine {
     if head.selected {
         widgets::row_highlight(ui, palette, rect, palette.surface_active);
+        if palette.is_focus() {
+            ui.painter().rect_stroke(
+                rect.shrink2(vec2(8.0, 2.0)),
+                egui::CornerRadius::same(theme::RADIUS + 2),
+                egui::Stroke::new(1.0, palette.accent.gamma_multiply(0.65)),
+                egui::StrokeKind::Inside,
+            );
+        }
     } else if head.hovered {
         widgets::row_highlight(ui, palette, rect, palette.surface_hover);
     }
@@ -2193,6 +2217,30 @@ fn paint_row_head(
         badge_right,
         preview_color,
     }
+}
+
+/// Paints a blurred-preview mask pill and lock icon for Focus & Privacy Mode.
+fn paint_privacy_mask(ui: &egui::Ui, palette: &Palette, left: f32, line_y: f32, right: f32) {
+    let room = (right - left).max(0.0);
+    if room < 24.0 {
+        return;
+    }
+    let lock_space = 18.0;
+    let bars_right = (right - lock_space).max(left);
+    let bar_fill = palette.surface_hover.gamma_multiply(0.75);
+    let primary_w = ((bars_right - left) * 0.62).clamp(20.0, 140.0);
+    let primary = Rect::from_min_size(pos2(left, line_y + 4.0), vec2(primary_w, 8.0));
+    ui.painter()
+        .rect_filled(primary, egui::CornerRadius::same(4), bar_fill);
+    let second_left = primary.right() + 6.0;
+    let second_w = (bars_right - second_left - 6.0).min(48.0);
+    if second_w >= 14.0 {
+        let secondary = Rect::from_min_size(pos2(second_left, line_y + 4.0), vec2(second_w, 8.0));
+        ui.painter()
+            .rect_filled(secondary, egui::CornerRadius::same(4), bar_fill);
+    }
+    let lock_rect = Rect::from_center_size(pos2(right - 7.0, line_y + 8.0), Vec2::splat(13.0));
+    Icon::Lock.image(palette.dim, 13.0).paint_at(ui, lock_rect);
 }
 
 /// A chat row's avatar, centred in the row's height.

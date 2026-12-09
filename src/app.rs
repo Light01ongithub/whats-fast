@@ -1628,6 +1628,7 @@ impl App {
             .cached_palette()
             .unwrap_or_else(|| match settings.theme {
                 ThemeChoice::Light => Palette::light(),
+                ThemeChoice::Focus => Palette::focus(),
                 ThemeChoice::Messages => Palette::messages(),
                 _ => Palette::dark(),
             });
@@ -2697,7 +2698,10 @@ impl App {
 
     /// Sends a desktop notification for an unseen incoming message.
     fn maybe_notify(&mut self, chat_id: &str, message: &Message) {
-        if !self.account().settings.notifications || self.power.conditions().display_off {
+        if !self.account().settings.notifications
+            || self.settings.privacy_mode
+            || self.power.conditions().display_off
+        {
             return;
         }
         let Some(chat) = self.chat(chat_id) else {
@@ -7853,7 +7857,7 @@ impl App {
     fn apply_theme(&mut self, ctx: &egui::Context) {
         let preference = self.settings.cached_palette().map_or_else(
             || match self.settings.theme {
-                ThemeChoice::Dark => egui::ThemePreference::Dark,
+                ThemeChoice::Dark | ThemeChoice::Focus => egui::ThemePreference::Dark,
                 ThemeChoice::Light => egui::ThemePreference::Light,
                 // Messages follows the system's appearance, as Messages does.
                 ThemeChoice::System | ThemeChoice::Messages => egui::ThemePreference::System,
@@ -7900,7 +7904,9 @@ impl App {
             }
         };
         let palette = self.settings.cached_palette().unwrap_or_else(|| {
-            if self.settings.theme == ThemeChoice::Messages {
+            if self.settings.theme == ThemeChoice::Focus {
+                Palette::focus()
+            } else if self.settings.theme == ThemeChoice::Messages {
                 if dark {
                     Palette::messages()
                 } else {
@@ -10501,6 +10507,11 @@ impl App {
                 self.settings.custom_theme_cache = None;
                 self.mark_settings_dirty();
                 self.apply_theme(ctx);
+            }
+            Action::TogglePrivacyMode => {
+                self.settings.privacy_mode = !self.settings.privacy_mode;
+                self.mark_settings_dirty();
+                ctx.request_repaint();
             }
             Action::SetFont(choice) => {
                 self.settings.font = choice;
@@ -29187,6 +29198,26 @@ mod app_lock_tests {
         assert!(app.notifications.shown.is_empty());
 
         app.power.set_conditions(Default::default());
+        app.maybe_notify(CHAT, &message);
+        assert_eq!(app.notifications.shown.len(), 1);
+    }
+
+    #[test]
+    fn focus_theme_and_privacy_mode_toggle_and_suppress_notifications() {
+        let mut app = unlocked_app();
+        let ctx = egui::Context::default();
+        app.apply(Action::SetTheme(ThemeChoice::Focus), &ctx);
+        assert_eq!(app.palette, Palette::focus());
+        assert!(app.palette.is_focus());
+
+        let message = incoming(&mut app);
+        app.apply(Action::TogglePrivacyMode, &ctx);
+        assert!(app.settings.privacy_mode);
+        app.maybe_notify(CHAT, &message);
+        assert!(app.notifications.shown.is_empty());
+
+        app.apply(Action::TogglePrivacyMode, &ctx);
+        assert!(!app.settings.privacy_mode);
         app.maybe_notify(CHAT, &message);
         assert_eq!(app.notifications.shown.len(), 1);
     }
