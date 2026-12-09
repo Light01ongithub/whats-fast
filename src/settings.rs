@@ -878,7 +878,6 @@ impl Default for AccountSettings {
             auto_download: true,
             last_chat: None,
             notifications: true,
-            privacy_mode: false,
             limit_notifications: NotificationLimit::Off,
             save_contacts_to_phone: true,
             wallpaper_image: None,

@@ -1671,7 +1671,8 @@ fn hit_row(app: &mut App, ui: &mut egui::Ui, hit: &Message) {
         name.paint(ui, pos2(left, name_top), palette.text);
         // Show the sender for group messages.
         let line_y = rect.top() + 38.0;
-        let masked = app.settings.privacy_mode && app.open_chat.as_deref() != Some(hit.chat.as_str());
+        let masked =
+            app.settings.privacy_mode && app.open_chat.as_deref() != Some(hit.chat.as_str());
         if masked {
             paint_privacy_mask(ui, &palette, left, line_y, right);
         } else {

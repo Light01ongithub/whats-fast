@@ -881,7 +881,10 @@ fn privacy_banner(app: &App, ui: &mut egui::Ui) {
             let room = caption_room(ui.ctx(), rect, 180.0);
             let usable = egui::Rect::from_min_max(
                 egui::pos2(rect.left() + room.left, rect.top()),
-                egui::pos2((rect.right() - room.right).max(rect.left() + room.left), rect.bottom()),
+                egui::pos2(
+                    (rect.right() - room.right).max(rect.left() + room.left),
+                    rect.bottom(),
+                ),
             );
             let text = crate::i18n::gettext(
                 app.locale,
