@@ -1,0 +1,107 @@
+name: Windows Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag (leave blank to use v<Cargo.toml version>)
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-windows:
+    name: Build Windows x86_64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Determine version and tag
+        id: meta
+        shell: pwsh
+        run: |
+          $cargoToml = Get-Content Cargo.toml -Raw
+          if ($cargoToml -match '(?m)^version\s*=\s*"([^"]+)"') {
+            $version = $Matches[1]
+          } else {
+            throw "Could not read version from Cargo.toml"
+          }
+          $inputTag = "${{ inputs.release_tag }}".Trim()
+          $tag = if ($inputTag) { $inputTag } else { "v$version" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - run: rustup target add x86_64-pc-windows-msvc
+
+      - run: cargo build --locked --release --target x86_64-pc-windows-msvc
+
+      - name: Package portable ZIP
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $name = "zapfast-$tag-x86_64-pc-windows-msvc"
+          $dir = "dist\$name"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item "target\x86_64-pc-windows-msvc\release\zapfast.exe", README.md, LICENSE, THIRD-PARTY-NOTICES.md, packaging\zapfast-portable.txt $dir
+          Push-Location dist
+          7z a "$name.zip" "$name"
+          $exit = $LASTEXITCODE
+          Pop-Location
+          if ($exit -ne 0) { exit $exit }
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+
+      - name: Package MSI installer
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:Path += ";$env:USERPROFILE\.dotnet\tools"
+          wix extension add --global WixToolset.Util.wixext/5.0.2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $version = "${{ steps.meta.outputs.version }}"
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $payload = "dist\windows-input"
+          New-Item -ItemType Directory -Force $payload | Out-Null
+          Copy-Item "target\x86_64-pc-windows-msvc\release\zapfast.exe", README.md, LICENSE, THIRD-PARTY-NOTICES.md, packaging\windows\zapfast-installer.txt $payload
+          $msi = "dist\zapfast-$tag-x86_64-pc-windows-msvc.msi"
+          ruby packaging\windows\msi.rb $payload $msi $version x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $name = "zapfast-$tag-x86_64-pc-windows-msvc"
+          $zip = "dist\$name.zip"
+          $msi = "dist\$name.msi"
+          $prevPref = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          gh release view $tag *> $null
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = $prevPref
+          if ($exists) {
+            gh release upload $tag $zip $msi --clobber
+          } else {
+            $notesFile = "packaging\release-notes\$tag.md"
+            if (Test-Path $notesFile) {
+              gh release create $tag $zip $msi --target $env:GITHUB_SHA --title "ZapFast $tag" --notes-file $notesFile
+            } else {
+              gh release create $tag $zip $msi --target $env:GITHUB_SHA --title "ZapFast $tag" --notes "Unsigned Windows x86_64 build of ZapFast $tag."
+            }
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
