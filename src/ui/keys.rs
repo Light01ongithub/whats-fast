@@ -147,6 +147,11 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
             key(Modifiers::COMMAND, Key::E, archive);
         }
         key(Modifiers::COMMAND, Key::B, Action::ToggleSidebar);
+        key(
+            Modifiers::COMMAND | Modifiers::SHIFT,
+            Key::P,
+            Action::TogglePrivacyMode,
+        );
         key(Modifiers::COMMAND, Key::Comma, Action::ToggleSettings);
         key(Modifiers::COMMAND, Key::W, Action::CloseWindow);
         key(
@@ -1206,6 +1211,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ),
     ("Ctrl+C", "Copy the selected messages"),
     ("Ctrl+B", "Collapse or expand the chat list"),
+    ("Ctrl+Shift+P", "Toggle Focus & Privacy Mode"),
     (
         "Ctrl+End",
         "Jump to the newest message (when the input is empty)",
@@ -1338,6 +1344,7 @@ pub fn does(locale: crate::i18n::Locale, what: &'static str) -> std::borrow::Cow
         "Keyboard shortcuts (? when not typing)" => {
             gettext(locale, "Keyboard shortcuts (? when not typing)")
         }
+        "Toggle Focus & Privacy Mode" => gettext(locale, "Toggle Focus & Privacy Mode"),
         "Lock ZapFast (with an app lock password)" => {
             gettext(locale, "Lock ZapFast (with an app lock password)")
         }

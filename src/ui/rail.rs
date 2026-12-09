@@ -230,7 +230,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, hidden: bool) {
             Destination::Updates,
             Destination::Communities,
         ];
-        let minimum = top.len() as f32 * PLATE
+        let minimum = (PLATE + GAP)
+            + top.len() as f32 * PLATE
             + (top.len() - 1) as f32 * GAP
             + foot
             + if hidden {
@@ -256,6 +257,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, hidden: bool) {
             // the content keeps its minimum height and scrolls instead
             // of leaving the bottom buttons beyond the window.
             ui.set_height(height);
+            privacy_button(app, ui, &palette);
+            ui.add_space(GAP);
             for (index, destination) in top.into_iter().enumerate() {
                 if index > 0 {
                     ui.add_space(GAP);
@@ -301,6 +304,75 @@ pub fn show(app: &mut App, ui: &mut egui::Ui, hidden: bool) {
     // beside the conversation the rail ends as the list does.
     if hidden {
         widgets::paint_edge_beside(ui, &palette, rect);
+    }
+}
+
+/// Focus & Privacy Mode toggle at the top of the rail.
+fn privacy_button(app: &mut App, ui: &mut egui::Ui, palette: &Palette) {
+    let active = app.settings.privacy_mode;
+    let (cell, _) = ui.allocate_exact_size(vec2(ui.available_width(), PLATE), Sense::hover());
+    let plate = Rect::from_center_size(cell.center(), Vec2::splat(PLATE));
+    let response = ui
+        .interact(plate, egui::Id::unique("rail-privacy-mode"), Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    theme::reveal_focus(&response);
+    let label = if active {
+        format!(
+            "{} ({})",
+            gettext(app.locale, "Focus & Privacy Mode: On"),
+            super::keys::label("Ctrl+Shift+P")
+        )
+    } else {
+        format!(
+            "{} ({})",
+            gettext(app.locale, "Focus & Privacy Mode: Off"),
+            super::keys::label("Ctrl+Shift+P")
+        )
+    };
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), active, label.as_str())
+    });
+    if ui.is_rect_visible(plate) {
+        let hovered = response.hovered() || response.has_focus();
+        let radius = egui::CornerRadius::same(theme::RADIUS + 2);
+        if active {
+            ui.painter()
+                .rect_filled(plate, radius, palette.accent.gamma_multiply(0.18));
+            ui.painter().rect_stroke(
+                plate,
+                radius,
+                egui::Stroke::new(1.2, palette.accent.gamma_multiply(0.85)),
+                egui::StrokeKind::Inside,
+            );
+        } else if hovered {
+            widgets::highlight_card(ui, palette, plate, palette.surface_hover);
+        }
+        let icon = if active {
+            Icon::Shield
+        } else {
+            Icon::ShieldOff
+        };
+        let tint = if active {
+            palette.accent
+        } else if hovered {
+            palette.text
+        } else {
+            palette.secondary
+        };
+        let scale = if response.is_pointer_button_down_on() {
+            0.92
+        } else {
+            1.0
+        };
+        theme::paint_icon(ui, icon, plate, ICON * scale, tint);
+        if active {
+            ui.painter()
+                .circle_filled(plate.right_top() + vec2(-5.0, 5.0), 3.0, palette.accent);
+        }
+    }
+    let response = response.on_hover_text(label).tab_stop(Stop::Privacy);
+    if response.clicked() {
+        app.actions.push(Action::TogglePrivacyMode);
     }
 }
 

@@ -33,6 +33,8 @@ pub enum ThemeChoice {
     Light,
     #[default]
     System,
+    /// Midnight navy and emerald-mint dark theme matching Focus & Privacy Mode.
+    Focus,
     /// macOS's greys, light or dark as the system is, with bubbles shaped as
     /// Messages draws them.
     Messages,
@@ -42,13 +44,20 @@ impl ThemeChoice {
     /// The choices Settings offers, on every platform. Messages shows the
     /// desktop through its window where the platform can, and is opaque in
     /// its own colours elsewhere (see [`crate::backdrop`]).
-    pub const ALL: &[ThemeChoice] = &[Self::System, Self::Light, Self::Dark, Self::Messages];
+    pub const ALL: &[ThemeChoice] = &[
+        Self::System,
+        Self::Light,
+        Self::Dark,
+        Self::Focus,
+        Self::Messages,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Dark => "Dark",
             Self::Light => "Light",
             Self::System => "Follow system",
+            Self::Focus => "Focus",
             Self::Messages => "Messages",
         }
     }
@@ -60,6 +69,7 @@ impl ThemeChoice {
             Self::Dark => crate::i18n::gettext(locale, "Dark"),
             Self::Light => crate::i18n::gettext(locale, "Light"),
             Self::System => crate::i18n::gettext(locale, "Follow system"),
+            Self::Focus => crate::i18n::gettext(locale, "Focus"),
             Self::Messages => "Messages".into(),
         }
     }
@@ -493,6 +503,9 @@ pub struct Settings {
     pub keep_running_in_background: bool,
     /// Desktop notifications while away from the chat.
     pub notifications: bool,
+    /// Focus & Privacy Mode: masks inactive chat previews and suppresses desktop notifications.
+    #[serde(default)]
+    pub privacy_mode: bool,
     /// Notifications name the chat and sender and show the message. Off,
     /// every one says only "New message", as behind the app lock.
     pub notification_content: bool,
@@ -592,6 +605,7 @@ impl Default for Settings {
             giphy_key: String::new(),
             keep_running_in_background: true,
             notifications: true,
+            privacy_mode: false,
             notification_content: true,
             message_sound: NotificationSound::Receive,
             mention_sound: NotificationSound::Alert,
@@ -864,6 +878,7 @@ impl Default for AccountSettings {
             auto_download: true,
             last_chat: None,
             notifications: true,
+            privacy_mode: false,
             limit_notifications: NotificationLimit::Off,
             save_contacts_to_phone: true,
             wallpaper_image: None,
@@ -1027,6 +1042,7 @@ mod tests {
             ThemeChoice::Dark,
             ThemeChoice::Light,
             ThemeChoice::System,
+            ThemeChoice::Focus,
             ThemeChoice::Messages,
         ] {
             let settings = Settings {

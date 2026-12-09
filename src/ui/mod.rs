@@ -115,6 +115,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let slide = narrow_slide(ctx, view);
     // A call the reader stepped away from keeps a strip along the bottom.
     call::strip(app, ui);
+    if app.is_linked() && app.settings.privacy_mode {
+        privacy_banner(app, ui);
+    }
     match slide {
         Some(progress) => slide_in(app, ui, list_only, progress),
         None => main_view(app, ui, list_only),
@@ -854,6 +857,66 @@ fn titlebar_strip(app: &App, ui: &mut egui::Ui) {
         .show(ui, |ui| {
             let rect = ui.max_rect();
             titlebar_drag(ui, rect);
+        });
+}
+
+/// Top status strip shown when Focus & Privacy Mode is active.
+fn privacy_banner(app: &App, ui: &mut egui::Ui) {
+    let palette = app.palette;
+    let fill = palette.panel.lerp_to_gamma(palette.accent, 0.16);
+    egui::Panel::top("privacy-banner")
+        .exact_size(28.0)
+        .show_separator_line(false)
+        .frame(Frame::new().fill(fill))
+        .show(ui, |ui| {
+            let rect = ui.max_rect();
+            caption_drag(ui, rect);
+            ui.painter().line_segment(
+                [
+                    egui::pos2(rect.left(), rect.bottom() - 0.5),
+                    egui::pos2(rect.right(), rect.bottom() - 0.5),
+                ],
+                Stroke::new(1.0, palette.accent.gamma_multiply(0.45)),
+            );
+            let room = caption_room(ui.ctx(), rect, 180.0);
+            let usable = egui::Rect::from_min_max(
+                egui::pos2(rect.left() + room.left, rect.top()),
+                egui::pos2((rect.right() - room.right).max(rect.left() + room.left), rect.bottom()),
+            );
+            let text = crate::i18n::gettext(
+                app.locale,
+                "Focus & Privacy Mode Active — Contact previews and notifications hidden",
+            );
+            let font = theme::medium(12.0);
+            let galley = ui
+                .painter()
+                .layout_no_wrap(text.into_owned(), font, palette.text);
+            let icon_size = 13.0;
+            let gap = 6.0;
+            let total = (icon_size + gap + galley.size().x).min(usable.width());
+            let start_x = (usable.center().x - total / 2.0).max(usable.left() + 8.0);
+            let icon_rect = egui::Rect::from_center_size(
+                egui::pos2(start_x + icon_size / 2.0, usable.center().y),
+                vec2(icon_size, icon_size),
+            );
+            Icon::Lock
+                .image(palette.accent, icon_size)
+                .paint_at(ui, icon_rect);
+            let max_text = (usable.right() - (start_x + icon_size + gap) - 8.0).max(0.0);
+            if max_text > 0.0 {
+                let clipped = ui.painter().with_clip_rect(egui::Rect::from_min_max(
+                    egui::pos2(start_x + icon_size + gap, usable.top()),
+                    egui::pos2(usable.right() - 8.0, usable.bottom()),
+                ));
+                clipped.galley(
+                    egui::pos2(
+                        start_x + icon_size + gap,
+                        usable.center().y - galley.size().y / 2.0,
+                    ),
+                    galley,
+                    palette.text,
+                );
+            }
         });
 }
 

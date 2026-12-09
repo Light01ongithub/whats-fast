@@ -25630,6 +25630,7 @@ mod tests {
                 Stop::Emoji,
                 Stop::ChatSearch,
                 Stop::Messages,
+                Stop::Privacy,
                 Stop::Chats,
                 Stop::Calls,
                 Stop::Updates,
@@ -25749,6 +25750,7 @@ mod tests {
                         Stop::Emoji,
                         Stop::ChatSearch,
                         Stop::Messages,
+                        Stop::Privacy,
                         Stop::Chats,
                         Stop::Calls,
                         Stop::Updates,
@@ -28814,6 +28816,7 @@ mod rail_tests {
                         frame_at(&mut app, &ctx, size, Vec::new());
                     }
                     let mut expected = vec![
+                        Stop::Privacy,
                         Stop::Chats,
                         Stop::Calls,
                         Stop::Updates,

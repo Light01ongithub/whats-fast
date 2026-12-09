@@ -207,6 +207,41 @@ impl Palette {
         }
     }
 
+    /// Deep midnight navy and emerald-mint dark palette inspired by Focus & Privacy Mode.
+    pub fn focus() -> Self {
+        Self {
+            dark: true,
+            window: Color32::from_rgb(0x0d, 0x13, 0x19),
+            panel: Color32::from_rgb(0x10, 0x17, 0x1e),
+            surface: Color32::from_rgb(0x19, 0x22, 0x2c),
+            surface_hover: Color32::from_rgb(0x21, 0x2c, 0x38),
+            surface_active: Color32::from_rgb(0x14, 0x33, 0x2c),
+            outline: Color32::from_rgb(0x22, 0x2d, 0x38),
+            text: Color32::from_rgb(0xea, 0xf0, 0xf4),
+            secondary: Color32::from_rgb(0x95, 0xa3, 0xae),
+            dim: Color32::from_rgb(0x7c, 0x8b, 0x97),
+            accent: Color32::from_rgb(0x10, 0xd8, 0x8c),
+            accent_hover: Color32::from_rgb(0x28, 0xe8, 0x9f),
+            on_accent: Color32::from_rgb(0x07, 0x15, 0x10),
+            danger: Color32::from_rgb(0xf1, 0x5c, 0x6d),
+            warning: Color32::from_rgb(0xff, 0xd2, 0x79),
+            overlay: Color32::from_rgb(0x17, 0x20, 0x29),
+            shadow: Color32::from_black_alpha(150),
+            chat: Color32::from_rgb(0x0e, 0x15, 0x1b),
+            bubble_in: Color32::from_rgb(0x1c, 0x25, 0x2e),
+            bubble_out: Color32::from_rgb(0x0d, 0x5d, 0x47),
+            link: Color32::from_rgb(0x3e, 0xe4, 0xa8),
+            read: Color32::from_rgb(0x3e, 0xe4, 0xa8),
+            bubbles: BubbleStyle::WhatsApp,
+        }
+    }
+
+    /// Whether this palette is the built-in Focus midnight-emerald theme.
+    pub fn is_focus(&self) -> bool {
+        let focus = Self::focus();
+        self.dark && self.accent == focus.accent && self.bubble_out == focus.bubble_out
+    }
+
     /// The two ends of the gradient your own bubbles run through in the
     /// Messages style, top of the view to bottom: ChatKit draws them with a
     /// dynamic gradient (`CKUIBehavior.shouldUseDynamicGradient`, on for the
